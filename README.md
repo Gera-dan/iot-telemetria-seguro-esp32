@@ -107,7 +107,7 @@ Cliente Python ──UDP 5683──► Router Wi-Fi ──► ESP32
                                               └─ /led    → callback_led()
 ```
 
-![Arquitectura del nodo](evidencias/fig01_arquitectura.png)
+![Arquitectura del nodo](evidencias/Arquitectura.png)
 
 ### 4.3 Configuración
 
@@ -130,11 +130,10 @@ coap.sendResponse(ip, port, packet.messageid,
                   packet.token, packet.tokenlen);
 ```
 
-![callback_led()](evidencias/fig03_callback_led.png)
 
 ### 4.5 Pruebas y evidencias
 
-![Monitor Serie CoAP](evidencias/fig02_monitor_serie_coap.png)
+![Monitor Serie CoAP](evidencias/1.jpeg)
 
 | # | Petición | Resultado | Evidencia |
 | :--- | :--- | :--- | :--- |
@@ -143,15 +142,13 @@ coap.sendResponse(ip, port, packet.messageid,
 | P3 | `GET /temperatura` (no existe) | `4.04` visible en Wireshark; el script no lo muestra | Fig. 5 y 17 |
 | P4 | Cinco `GET /sensor` | 27.6, 28.4, 28.9, 26.6 y 29.9 °C | Fig. 4 |
 
-![Cliente CoAP](evidencias/fig04_cliente_coap.png)
 
 **Hallazgo en P3:** el script mostró *Sin respuesta en 10 s*, pero el ACK 4.04 sí llegó (MID 26739, 60 bytes) y su línea no incluye `TKN`. Nuestra hipótesis, no verificada en el código de las librerías, es que aiocoap no pudo emparejar la respuesta porque no trae el Token.
 
 **Wireshark** (filtro `coap`): petición CON GET con MID 21779; bytes `42 01 55 13 …` = versión 1, CON, token de 2 bytes, código GET, MID `0x5513`. La respuesta es un ACK `2.05` con el mismo MID (*piggyback*).
 
-![Wireshark CoAP](evidencias/fig05_wireshark_coap.png)
+<video src="evidencias/G_ligero.mp4" controls width="600"></video>
 
-![Tiempos CON/ACK](evidencias/fig17_wireshark_tiempos.png)
 
 ### 4.6 Retos
 
