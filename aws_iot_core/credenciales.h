@@ -8,15 +8,15 @@
 #pragma once
 
 // --- Red Wi-Fi (solo redes de 2.4 GHz: la ESP32 no ve las de 5 GHz) --------
-#define WIFI_SSID     "Docentes-ITSOEH"
-#define WIFI_PASSWORD "b0;(ka6,$1u-"
+#define WIFI_SSID     "MiRedWiFi"
+#define WIFI_PASSWORD "MiClaveWiFi"
 
 // --- AWS IoT Core -----------------------------------------------------------
 // El endpoint es la "dirección" del broker MQTT de TU cuenta y TU región.
 // Se obtiene en la consola de AWS IoT Core, en Settings (o en Domain
 // configurations -> iot:Data-ATS -> Domain name). Termina siempre en
 // ".amazonaws.com" y contiene "-ats.iot.<region>".
-#define AWS_ENDPOINT  "a435jgjhc0vgc-ats.iot.us-east-2.amazonaws.com"
+#define AWS_ENDPOINT  "<tu_endpoint_de_AWS>"
 
 // --- Identidad del dispositivo ----------------------------------------------
 // El nombre EXACTO del Thing que creaste en AWS IoT Core, sin espacios.

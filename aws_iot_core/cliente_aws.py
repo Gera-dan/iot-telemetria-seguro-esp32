@@ -30,11 +30,11 @@ import time
 import paho.mqtt.client as mqtt
 
 # --- Configuración: edita estos cinco valores --------------------------------
-ENDPOINT = "a435jgjhc0vgc-ats.iot.us-east-2.amazonaws.com"  # Tu endpoint de AWS
+ENDPOINT = "<tu_endpoint_de_AWS>"  # Tu endpoint de AWS
 THING_NAME = "ESP32_Mesa_01"          # Debe coincidir con credenciales.h
-RUTA_CA = "AmazonRootCA1.pem"         # Autoridad raíz de Amazon
-RUTA_CERT = "ba8a304334ce998527db85600f3fe3a716771ba0e44552dc3772c2bd1c794583-certificate.pem.crt"     # *-certificate.pem.crt
-RUTA_CLAVE = "ba8a304334ce998527db85600f3fe3a716771ba0e44552dc3772c2bd1c794583-private.pem.key"        # *-private.pem.key  (¡secreta!)
+RUTA_CA = "<ruta_a_la_CA>"         # Autoridad raíz de Amazon
+RUTA_CERT = "<ruta_al_certificado>"     # *-certificate.pem.crt
+RUTA_CLAVE = "<ruta_a_la_clave>"        # *-private.pem.key  (¡secreta!)
 
 TOPIC_TELEMETRIA = f"esp32/{THING_NAME}/telemetria"
 TOPIC_COMANDOS = f"esp32/{THING_NAME}/comandos"
