@@ -147,7 +147,7 @@ coap.sendResponse(ip, port, packet.messageid,
 
 **Wireshark** (filtro `coap`): petición CON GET con MID 21779; bytes `42 01 55 13 …` = versión 1, CON, token de 2 bytes, código GET, MID `0x5513`. La respuesta es un ACK `2.05` con el mismo MID (*piggyback*).
 
-<video src="evidencias/G_ligero.mp4" controls width="600"></video>
+https://github.com/user-attachments/assets/51043748-139e-4129-ae81-61aab3ac45fa
 
 
 ### 4.6 Retos
