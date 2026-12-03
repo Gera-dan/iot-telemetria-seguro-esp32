@@ -1,4 +1,4 @@
-# 📘 Nodo de telemetría seguro con ESP32: CoAP, API REST y AWS IoT Core (MQTT sobre mTLS)
+# Nodo de telemetría seguro con ESP32: CoAP, API REST y AWS IoT Core (MQTT sobre mTLS)
 
 **Institución:** Instituto Tecnológico Superior del Occidente del Estado de Hidalgo (ITSOEH)
 **División:** Ingeniería en Tecnologías de la Información y Comunicaciones
