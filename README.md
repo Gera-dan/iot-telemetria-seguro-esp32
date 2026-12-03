@@ -157,7 +157,7 @@ coap.sendResponse(ip, port, packet.messageid,
 | 1. LED real desde `/led` | Realizado | Fig. 3 y 6 |
 | 2. Sensor real | No realizado | Datos simulados con autorización |
 
-![Montaje del LED](evidencias/fig06_montaje_led.png)
+![Montaje del LED](evidencias/2.jpeg)
 
 ### 4.7 Preguntas de análisis
 
@@ -231,17 +231,7 @@ ESP32-C6 ─► búfer en RAM (60) ─► MQTT/TLS 8883 ─► HiveMQ ─► sus
 
 El Monitor Serie muestra los `id` 8 a 13 guardados y publicados, con 0 pendientes.
 
-![Monitor Serie ESP32-C6](evidencias/fig08_serial_reto3.png)
-
-El receptor muestra las lecturas 8–11 y, tras reiniciarlo, la 13 y 14.
-
-![Receptor Python](evidencias/fig09_receptor_python.png)
-
-El `id` 12 aparece en la consola del broker, pero no en el receptor porque estaba detenido.
-
-![Broker MQTT](evidencias/fig10_broker_mqtt.png)
-
-![Gráfica del día](evidencias/fig11_grafica_dia.png)
+[▶ Ver video de la captura CoAP](https://github.com/user-attachments/assets/c45870f3-e824-4e1d-9e5c-b969b058a88f)
 
 > **Alcance:** la evidencia no incluye el corte de Wi-Fi de 2 minutos, así que **no demuestra el llenado del hueco**.
 
@@ -281,7 +271,7 @@ curl -X POST -H "X-API-Key: <CLAVE>" -H "Content-Type: application/json" \
 - Las alarmas usan histéresis y encienden el LED (GPIO 18).
 - El tablero consulta los 3 nodos en paralelo, marca los caídos y conserva su última lectura.
 
-![Manejadores de endpoint](evidencias/fig07_handlers_api.png)
+![Manejadores de endpoint](evidencias/3.png)
 
 > La clave viaja por HTTP sin cifrar: controla el acceso, pero puede capturarse en la red.
 
@@ -344,9 +334,9 @@ ESP32 ◄══ mTLS 8883 ══► AWS IoT Core ◄──► MQTT test client /
 | `iot:Publish` | `esp32/<Thing>/telemetria` |
 | `iot:Subscribe`, `iot:Receive` | `esp32/<Thing>/comandos` |
 
-![Certificado activo](evidencias/fig12_aws_certificado.png)
+![Certificado activo](evidencias/4.png)
 
-![Política en us-east-2](evidencias/fig13_aws_politicas.png)
+![Política en us-east-2](evidencias/5.png)
 
 ### 6.4 Código
 
@@ -356,9 +346,9 @@ ESP32 ◄══ mTLS 8883 ══► AWS IoT Core ◄──► MQTT test client /
 - `publicarTelemetria()`: temperatura **simulada** (22 a 28 °C); RSSI, memoria libre, LED y contador reales.
 - `loop()`: reintenta MQTT cada 5 s y publica cada 10 s con `millis()`.
 
-![sincronizarHora()](evidencias/fig14_sincronizar_hora.png)
+![sincronizarHora()](evidencias/6.png)
 
-![conectarAWS()](evidencias/fig15_conectar_aws.png)
+![conectarAWS()](evidencias/7.png)
 
 ### 6.5 Pruebas y evidencias
 
@@ -370,11 +360,11 @@ ESP32 ◄══ mTLS 8883 ══► AWS IoT Core ◄──► MQTT test client /
 | P4 | Dos sesiones con el mismo Client ID | AWS desconecta la anterior | Observado, sin captura |
 | P5 | Client ID y topic ajenos | Rechazados | Observado, sin captura |
 
-![Test Client de AWS](evidencias/fig16_test_client_aws.png)
+![Test Client de AWS](evidencias/8.png)
 
 En la Fig. 18: `rssi_dbm` = −61, `heap_libre` = 271 128 B y `led` = false.
 
-![JSON en AWS](evidencias/fig18_json_aws.png)
+![JSON en AWS](evidencias/9.png)
 
 > **Nota sobre P4:** la versión actual de `cliente_aws.py` usa el Client ID `<Thing>_PC`. Con la política de la tabla, esa conexión debería ser rechazada y no expulsaría a la ESP32. Para reproducir P4 se debe usar `client_id=THING_NAME`.
 
