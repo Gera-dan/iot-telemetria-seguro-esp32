@@ -68,7 +68,7 @@ Por eso, en cada fase indicamos con una tabla **qué retos se hicieron, cuáles 
 
 ---
 
-## 🛠 3. Materiales y requisitos previos
+## 3. Materiales y requisitos previos
 
 ### Hardware
 
