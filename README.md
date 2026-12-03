@@ -3,7 +3,6 @@
 **Institución:** Instituto Tecnológico Superior del Occidente del Estado de Hidalgo (ITSOEH)
 **División:** Ingeniería en Tecnologías de la Información y Comunicaciones
 **Asignatura:** Internet de las Cosas — Tema 4 (Consumo de APIs y plataformas en la nube para IoT) · 7.° "B"
-**Equipo:**
 
 | Integrante | Matrícula |
 | :--- | :--- |
@@ -12,586 +11,443 @@
 | Gerardo Daniel Olivares Álvarez | 230110052 |
 | Ricardo López Cruz | 230110088 |
 
-> Las tres prácticas base fueron elaboradas por el Prof. Saúl Isaí Soto Ortiz. Este repositorio es la **solución del equipo**: la implementación, nuestras pruebas, nuestras interpretaciones y nuestras propuestas de mejora.
+> Las tres prácticas base fueron elaboradas por el Prof. Saúl Isaí Soto Ortiz. Este repositorio es la **solución del equipo**: implementación, pruebas, interpretaciones y propuestas.
+
+## Contenido
+
+1. [Introducción](#1-introducción)
+2. [Estructura del repositorio](#2-estructura-del-repositorio)
+3. [Materiales e instalación base](#3-materiales-e-instalación-base)
+4. [Práctica 1: CoAP](#4-práctica-1-coap)
+5. [Práctica 2: API REST](#5-práctica-2-api-rest)
+6. [Práctica 3: AWS IoT Core](#6-práctica-3-aws-iot-core)
+7. [Comparación de resultados](#7-comparación-de-resultados)
+8. [Solución de problemas](#8-solución-de-problemas)
+9. [Conclusiones](#9-conclusiones)
 
 ---
 
 ## 1. Introducción
 
-Un nodo de monitoreo ambiental (invernadero o parcela) mide temperatura, humedad y luz, y debe actuar sobre algo físico (LED, buzzer, relé, bomba). Un prototipo de laboratorio resuelve la lectura, pero deja tres problemas abiertos: **entregar el dato con el mínimo costo de red y energía**, **exponerlo en una interfaz estándar** y **sacarlo a la nube sin que un tercero lo lea, lo altere o suplante al nodo**.
+Un nodo de monitoreo ambiental (invernadero o parcela) mide temperatura, humedad y luz, y actúa sobre algo físico. Quedan tres problemas: **entregar el dato con poco costo de red**, **exponerlo en una interfaz estándar** y **sacarlo a la nube sin que un tercero lo lea, altere o suplante al nodo**.
 
-Este repositorio concentra, en un solo lugar, la evolución de **un mismo nodo ESP32** a través de tres laboratorios. Cada fase corrige una carencia de la anterior; esa secuencia es el hilo conductor:
-
-| Fase | Laboratorio | Qué aporta | Qué le falta (y motiva la siguiente) |
+| Fase | Práctica | Qué aporta | Qué le falta |
 | :--- | :--- | :--- | :--- |
-| 1 | **Servidor CoAP** (UDP, puerto 5683) | Costo mínimo por mensaje: cabecera de 4 bytes y dos datagramas por intercambio | Texto plano, sin estructura ni cifrado; un dato por recurso |
-| 2 | **API REST** (HTTP, puerto 80) | JSON autodescriptivo, endpoints y códigos de estado; lo consume cualquier cliente | HTTP sin cifrar; solo red local |
-| 3 | **AWS IoT Core** (MQTT sobre mTLS, puerto 8883) | Canal cifrado, identidad por certificado X.509, permisos por política | — |
+| 1 | Servidor CoAP (UDP 5683) | Costo mínimo por mensaje | Texto plano, sin cifrado |
+| 2 | API REST (HTTP 80) | JSON, endpoints y códigos de estado | HTTP sin cifrar, red local |
+| 3 | AWS IoT Core (MQTT 8883) | Cifrado, identidad X.509 y permisos | — |
 
-### Objetivo
+**Objetivo:** implementar, probar y comparar tres mecanismos de integración IoT sobre ESP32, con un procedimiento que cualquier persona pueda replicar.
 
-Implementar, probar y comparar tres mecanismos de integración IoT sobre una misma ESP32, documentando con evidencia reproducible el procedimiento, los resultados y las decisiones de diseño, de modo que **cualquier persona pueda replicar la solución**.
-
-### Alcance y honestidad de las pruebas
-
-Con autorización del docente, las pruebas se hicieron con **datos simulados definidos dentro del firmware** (temperatura, humedad y luz las genera el código en lugar de leerlas de un DHT22 y un LDR). Lo que se evalúa en el tema **sí es real**: la conexión Wi-Fi, los mensajes CoAP capturados con Wireshark, la configuración de AWS IoT Core, la sesión mTLS y la telemetría que llega a la consola.
-
-Por eso, en cada fase indicamos con una tabla **qué retos se hicieron, cuáles no y por qué**. No marcamos como hecho nada que no tenga evidencia.
+**Alcance de las pruebas:** con autorización del docente, temperatura, humedad y luz son **datos simulados en el firmware**. La conexión Wi-Fi, los mensajes de red y la configuración de la nube sí son reales.
 
 ---
 
-## 2. Archivos de este repositorio
+## 2. Estructura del repositorio
 
 ```
 .
-├── README.md                    ← este documento (solución completa)
-├── .gitignore                   ← excluye certificados, claves y credenciales rellenadas
-├── coap/                        ← Fase 1: servidor CoAP + cliente Python (aiocoap)
-├── api_rest/                    ← Fase 2: API REST + cliente Python + ejemplos curl
-├── aws_iot_core/                ← Fase 3: sketch MQTT/mTLS, política y plantillas
-│   ├── politica_aws_iot.json    ← política de mínimos privilegios (lista para pegar)
-│   ├── credenciales.h           ← PLANTILLA vacía (Wi-Fi, endpoint, Thing)
-│   └── certificados.h           ← PLANTILLA vacía (CA, certificado, clave)
-├── reto3_store_forward/         ← telemetría con búfer offline (ESP32-C6 + receptor Python)
-└── evidencias/                  ← capturas fig01 … fig18 citadas en este README
+├── README.md
+├── .gitignore
+├── coap/                  ← Práctica 1
+│   ├── coap.ino
+│   └── cliente_coap.py
+├── api_rest/              ← Práctica 2: API base + Reto 3
+│   ├── RETO3.ino
+│   └── suscriptor_mqtt.py
+├── X-API-Key/             ← Práctica 2: Retos 1 y 2
+│   ├── Mesa3.ino
+│   ├── cliente.py
+│   └── Tablero.py
+├── aws_iot_core/          ← Práctica 3
+│   ├── ESP32_AWS_IoT.ino
+│   ├── cliente_aws.py
+│   ├── politica_aws_iot.json
+│   ├── credenciales.h     
+│   └── certificados.h    
+└── evidencias/
 ```
 
-| Carpeta / archivo | Contenido |
-| :--- | :--- |
-| `coap/Servidor_CoAP_ESP32.ino`, `coap/cliente_coap.py` | Servidor con `/sensor` y `/led`; cliente con `aiocoap` |
-| `api_rest/API_REST_ESP32.ino`, `api_rest/cliente_api.py`, `api_rest/ejemplos_curl.txt` | API de 6 endpoints (WebServer + ArduinoJson 7.x) y sus tres formas de consumo |
-| `aws_iot_core/ESP32_AWS_IoT.ino`, `cliente_aws.py` | Sketch mTLS (PubSubClient) y cliente de escritorio con el mismo certificado |
-| `reto3_store_forward/` | Firmware con búfer + receptor que grafica `grafica_dia.png` |
-| `evidencias/` | Capturas de Monitor Serie, Wireshark, consola de AWS y gráficas |
-
-> **Regla de seguridad (no negociable).** La clave privada es la identidad del dispositivo. Aquí solo existen **plantillas vacías** de `credenciales.h` y `certificados.h`. Como `.gitignore` los excluye, las plantillas se subieron con `git add -f`. Tus versiones rellenadas **nunca** deben subirse: una clave publicada queda comprometida para siempre y el certificado debe desactivarse y regenerarse.
+> **Seguridad:** nunca subas contraseñas, certificados rellenados ni la clave privada. Si una clave privada se publica, desactiva el certificado en AWS y genera otro.
 
 ---
 
-## 3. Materiales y requisitos previos
+## 3. Materiales e instalación base
 
-### Hardware
+**Hardware:** ESP32 DevKit, ESP32-C6 (Reto 3), cable USB de datos, LED con resistencia de 220 Ω, protoboard, cables y Wi-Fi de 2.4 GHz.
 
-- 1 ESP32 DevKit (NodeMCU). En el Reto 3 de la API REST usamos una **ESP32-C6**.
-- Cable USB **de datos** (los de solo carga son la causa núm. 1 de que la placa no aparezca).
-- DHT22 (GPIO 15), LDR con divisor de tensión de 10 kΩ (GPIO 34), LED + 220 Ω, protoboard y cables Dupont. *Nuestras pruebas simularon DHT22 y LDR en firmware (ver alcance).*
-- Red Wi-Fi de **2.4 GHz**; para la Fase 3, con salida real a Internet (NTP en UDP 123 y AWS en TCP 8883).
+**Software:** Arduino IDE 2.x con el soporte *esp32* de Espressif, Python 3, curl y Wireshark.
 
-### Software y cuentas
-
-| Fase | Requisitos |
-| :--- | :--- |
-| Todas | Arduino IDE 2.x + soporte "esp32" de Espressif; Python 3 |
-| 1 · CoAP | Librería **CoAPSimple** (hirotakaster); `pip install aiocoap`; Wireshark |
-| 2 · API REST | **DHT sensor library** (Adafruit) y **ArduinoJson 7.x**; `pip install requests`; curl |
-| 3 · AWS | Librería **PubSubClient** (Nick O'Leary); `pip install paho-mqtt`; cuenta de AWS (nivel gratuito) |
-
-> **Antes de empezar:** computadora y placa en la **misma red** y sin aislamiento entre clientes. En AWS, **una sola región** (nosotros: **us-east-2, Ohio**) para Thing, certificado, política y endpoint.
-
----
-
-## 4. Marco teórico
-
-### 4.1 CoAP: un protocolo web para dispositivos pequeños
-
-CoAP (RFC 7252) conserva el modelo REST (recursos con URI; métodos GET, POST, PUT, DELETE) y cambia el transporte: **UDP en lugar de TCP**. No hay *handshake*: el primer datagrama ya es la petición.
-
-| Aspecto | HTTP sobre TCP | CoAP sobre UDP |
+| Práctica | Librerías de Arduino | Paquetes de Python |
 | :--- | :--- | :--- |
-| Conexión previa | Handshake TCP (y TLS en HTTPS) | Ninguna |
-| Formato | Texto, cabeceras de cientos de bytes | Binario, cabecera fija de 4 bytes |
-| Fiabilidad | Siempre activa (TCP) | Opcional por mensaje: CON con ACK y reintento |
-| Consumo | Mayor: conexión abierta, radio activa | Menor: el nodo puede dormir entre datagramas |
-| Seguridad | TLS | DTLS (no usado en la práctica) |
+| CoAP | CoAPSimple (hirotakaster) | `aiocoap` |
+| API REST (`RETO3.ino`) | ArduinoJson 7.x, PubSubClient | `paho-mqtt` 2.x, `matplotlib` |
+| X-API-Key | ArduinoJson 7.x | `requests` |
+| AWS | PubSubClient | `paho-mqtt` |
 
-**Tipos de mensaje:** CON (exige ACK), NON (se envía y se olvida), ACK (confirmación, puede llevar la respuesta "a cuestas" — *piggyback*) y RST (no se pudo procesar). **Códigos:** `2.05 Content` ≈ 200, `4.04 Not Found`, `4.05 Method Not Allowed`. La **fiabilidad es una decisión por mensaje**, no una propiedad del transporte.
+1. Instala el soporte *esp32* en el Administrador de Tarjetas.
+2. Selecciona tu placa y puerto.
+3. Abre el Monitor Serie a **115200** baudios.
 
-### 4.2 API REST sobre HTTP con JSON
-
-La ESP32 se vuelve **servidor HTTP** (librería `WebServer`, puerto 80) y responde JSON generado con ArduinoJson. El JSON autodescribe cada campo, así que el cliente no necesita conocer el formato de antemano. El costo: TCP con *handshake* y cabeceras de texto en cada petición. Códigos usados: **200**, **400** (JSON inválido o campo faltante), **404** (ruta inexistente), **503** (sensor no disponible).
-
-### 4.3 MQTT, TLS y mTLS
-
-MQTT es publicar/suscribir con un **broker** (aquí, AWS IoT Core) y **topics** como `esp32/ESP32_Mesa_01/telemetria`. **QoS 0** = como mucho una vez; **QoS 1** = al menos una vez; **QoS 2** = exactamente una vez. PubSubClient publica en QoS 0.
-
-**TLS** cifra y permite al cliente validar al servidor. **mTLS** agrega la vuelta: el servidor también exige certificado al cliente y este demuestra poseer la clave privada.
-
-| Pieza | Archivo de AWS | Pregunta que responde |
-| :--- | :--- | :--- |
-| CA raíz de Amazon | `AmazonRootCA1.pem` | ¿En quién confío para validar al servidor? |
-| Certificado del dispositivo | `*-certificate.pem.crt` | ¿Quién soy? |
-| Clave privada | `*-private.pem.key` | Lo demuestro: solo yo puedo firmar con ella |
-
-**El reloj manda.** Todo certificado tiene ventana de validez y la ESP32 arranca en 1970. Sin NTP, el certificado de AWS parece "aún no válido" y el *handshake* falla con `rc=-2`, un error que **no menciona la hora**.
-
-**Política de mínimos privilegios.** La variable `${iot:Connection.Thing.ThingName}` la sustituye AWS por el Thing dueño del certificado: una sola política sirve a todos los equipos y cada uno queda encerrado en su espacio. Requiere certificado **adjunto al Thing** y política **adjunta al certificado**.
+> Arduino IDE pide que cada `.ino` esté en una carpeta con su mismo nombre. Para compilar, copia el sketch a una carpeta así (en AWS, junto con los dos `.h`).
 
 ---
 
-## 5. Esquema de funcionamiento y flujo de información
+## 4. Práctica 1: CoAP
 
-### Arquitectura del nodo
+### 4.1 Fundamento
 
-![Fig. 1 — Diagrama de bloques](evidencias/fig01_arquitectura.png)
+CoAP (RFC 7252) conserva el modelo REST (recursos y métodos) sobre **UDP**, sin *handshake* y con cabecera fija de 4 bytes. La fiabilidad se decide por mensaje: **CON** exige ACK y **NON** no. La respuesta puede viajar dentro del ACK (*piggyback*). Códigos: `2.05 Content` y `4.04 Not Found`. La seguridad se obtiene con DTLS, que no se usó.
 
-*Fig. 1. La capa de percepción (DHT22 en GPIO 15, LDR en GPIO 34, LED) se conserva en todas las fases; solo cambian transporte y presentación.*
+### 4.2 Esquema
 
-| Fase | Percepción | Transporte | Formato |
+```
+Cliente Python ──UDP 5683──► Router Wi-Fi ──► ESP32
+                                              ├─ /sensor → callback_sensor()
+                                              └─ /led    → callback_led()
+```
+
+![Arquitectura del nodo](evidencias/fig01_arquitectura.png)
+
+### 4.3 Configuración
+
+1. LED con 220 Ω en el **GPIO 18**.
+2. En `coap/coap.ino` escribe tu SSID y contraseña, carga y anota la IP.
+3. `pip install aiocoap`
+4. En `cliente_coap.py` ajusta `IP_ESP32` y ejecuta `python cliente_coap.py`.
+
+### 4.4 Código
+
+- `setup()` conecta al Wi-Fi, ejecuta `WiFi.setSleep(false)` para no perder datagramas, registra `led` y `sensor`, y llama a `coap.start()`.
+- `loop()` solo llama a `coap.loop()`; un `delay()` largo dejaría peticiones sin atender.
+- `callback_sensor()` genera una temperatura entre 25.4 y 30.3 °C y la devuelve como texto.
+- `callback_led()` copia el payload, agrega `'\0'`, actúa con `ON`/`OFF` y responde con el mismo **Message ID y Token**.
+
+```cpp
+coap.sendResponse(ip, port, packet.messageid,
+                  resp, strlen(resp),
+                  COAP_CONTENT, COAP_TEXT_PLAIN,
+                  packet.token, packet.tokenlen);
+```
+
+![callback_led()](evidencias/fig03_callback_led.png)
+
+### 4.5 Pruebas y evidencias
+
+![Monitor Serie CoAP](evidencias/fig02_monitor_serie_coap.png)
+
+| # | Petición | Resultado | Evidencia |
 | :--- | :--- | :--- | :--- |
-| 1. CoAP | Temperatura simulada; LED externo (reto 1) | UDP 5683 | Texto plano |
-| 2. API REST | Temperatura, humedad, luz y LED (simulados) | HTTP/TCP 80 | JSON |
-| 3. MQTT + mTLS | Temp. interna del chip, RSSI, RAM libre y LED | MQTT/TLS, TCP 8883 | JSON |
+| P1 | `GET /sensor` | `2.05` con `Temp: 27.7 C` | Fig. 2 y 4 |
+| P2 | `POST /led` con `ON` | `2.05` con `Estado: OK desde ESP32 CoAP Server` | Fig. 2 y 4 |
+| P3 | `GET /temperatura` (no existe) | `4.04` visible en Wireshark; el script no lo muestra | Fig. 5 y 17 |
+| P4 | Cinco `GET /sensor` | 27.6, 28.4, 28.9, 26.6 y 29.9 °C | Fig. 4 |
 
-### Fase 1 — CoAP
+![Cliente CoAP](evidencias/fig04_cliente_coap.png)
 
-```
-Cliente (PC/Python)  ──UDP 5683──►  Router Wi-Fi (solo entrega datagramas)  ──►  ESP32
-GET coap://<IP>/sensor                                                          coap.loop() despacha
-                                                                                ├─ /sensor → callback_sensor()
-                                                                                └─ /led    → callback_led()
-```
+**Hallazgo en P3:** el script mostró *Sin respuesta en 10 s*, pero el ACK 4.04 sí llegó (MID 26739, 60 bytes) y su línea no incluye `TKN`. Nuestra hipótesis, no verificada en el código de las librerías, es que aiocoap no pudo emparejar la respuesta porque no trae el Token.
 
-### Fase 2 — API REST
+**Wireshark** (filtro `coap`): petición CON GET con MID 21779; bytes `42 01 55 13 …` = versión 1, CON, token de 2 bytes, código GET, MID `0x5513`. La respuesta es un ACK `2.05` con el mismo MID (*piggyback*).
 
-```
-DHT22 + LDR → ESP32 (lee cada 10 s) ──HTTP+JSON (80)──► API REST ──► Navegador | curl | cliente_api.py
-```
+![Wireshark CoAP](evidencias/fig05_wireshark_coap.png)
 
-### Fase 3 — MQTT sobre mTLS
+![Tiempos CON/ACK](evidencias/fig17_wireshark_tiempos.png)
 
-```
-ESP32 (Wi-Fi + NTP + certificado)  ◄══ mTLS, puerto 8883 ══►  AWS IoT Core  ◄──►  MQTT Test Client / cliente_aws.py
-   ├─ PUBLISH esp32/<Thing>/telemetria  (cada 10 s)  ─────────►
-   └─ SUBSCRIBE esp32/<Thing>/comandos  (ON / OFF → LED GPIO 2) ◄────
-```
+### 4.6 Retos
 
-**Idea clave:** en MQTT emisor y receptor nunca se conocen; se conocen los topics. La identidad no viaja en el mensaje: está en el certificado con el que se abrió la sesión, y los permisos, en la política.
-
----
-
-## 6. Configuración del entorno e instalación
-
-### 6.1 Base común (las tres fases)
-
-1. Arduino IDE 2.x → *Administrador de Tarjetas* → instalar **esp32** (Espressif Systems).
-2. Seleccionar *ESP32 Dev Module* (o el modelo exacto) y el puerto correcto (si no aparece, cambiar el cable antes de tocar nada más).
-3. Monitor Serie a **115200** baudios.
-
-### 6.2 Fase 1 — CoAP
-
-1. Instalar **CoAPSimple** de *hirotakaster* (hay librerías homónimas incompatibles).
-2. Escribir SSID y contraseña (2.4 GHz), cargar el sketch, presionar RST y **anotar la IP** (en nuestra prueba: `10.6.0.24`).
-3. `pip install aiocoap` y ajustar `IP_ESP32` en `cliente_coap.py`.
-
-### 6.3 Fase 2 — API REST
-
-1. Armar el circuito:
-
-```
-DHT22 : VCC→3V3 · GND→GND · DATA→GPIO 15
-LDR   : 3V3→LDR→GPIO 34, y 10 kΩ de GPIO 34 a GND
-LED   : GPIO 2→220 Ω→ánodo, cátodo→GND
-```
-
-2. Instalar **DHT sensor library** y **ArduinoJson 7.x**.
-3. Editar SSID, contraseña y `NOMBRE_NODO`; cargar y anotar la IP.
-4. `pip install requests` y cambiar `BASE` en `cliente_api.py`.
-
-### 6.4 Fase 3 — AWS IoT Core
-
-**Blindaje contra gastos (antes de crear recursos):** presupuesto *Zero spend* en AWS Budgets, alertas de Free Tier en Billing, una sola región, solo los recursos que pide la práctica, no dejar la placa publicando por días, y **borrar Thing, certificado y política al terminar el curso**.
-
-1. **Thing:** *All devices → Things → Create things → Create single thing*, nombre `ESP32_Mesa_##`, *No shadow*.
-2. **Certificado:** *Auto-generate a new certificate*.
-3. **Política:** crear `Politica_ESP32_Lab` pegando `aws_iot_core/politica_aws_iot.json` sin modificar.
-4. **Adjuntar y crear:** marcar la política y crear el Thing (certificado→Thing, política→certificado).
-5. **Descargar** certificado, clave privada y *Amazon Root CA 1* (**la clave no se puede volver a descargar**). Verificar certificado **Active**.
-6. **Endpoint:** *Settings → Device data endpoint* → `AWS_ENDPOINT`.
-7. Abrir *Test → MQTT test client*.
-
-Con eso en AWS, en la computadora:
-
-1. Instalar **PubSubClient**.
-2. Carpeta `ESP32_AWS_IoT/` con **los tres archivos juntos**: `ESP32_AWS_IoT.ino`, `credenciales.h`, `certificados.h`.
-3. Rellenar `credenciales.h` y pegar cada archivo descargado en su constante de `certificados.h`.
-
-| Archivo descargado | Va a | ¿Secreto? |
+| Reto | Estado | Detalle |
 | :--- | :--- | :--- |
-| `AmazonRootCA1.pem` | `AWS_CA_RAIZ` | No |
-| `*-certificate.pem.crt` | `AWS_CERT_DISPOSITIVO` | No (público por diseño) |
-| `*-private.pem.key` | `AWS_CLAVE_PRIVADA` | **SÍ, nunca se comparte** |
+| 1. LED real desde `/led` | Realizado | Fig. 3 y 6 |
+| 2. Sensor real | No realizado | Datos simulados con autorización |
 
-### Lista de verificación antes de compilar
+![Montaje del LED](evidencias/fig06_montaje_led.png)
 
-- [ ] Placa y puerto correctos; Monitor Serie a 115200.
-- [ ] Librerías correctas (CoAPSimple de hirotakaster; ArduinoJson **7.x**; PubSubClient).
-- [ ] `THING_NAME` idéntico al Thing de AWS; endpoint de **tu** región terminando en `-ats.iot.<región>.amazonaws.com`.
-- [ ] Tus `credenciales.h` y `certificados.h` rellenados **no** se suben (revisar `.gitignore`).
+### 4.7 Preguntas de análisis
+
+1. **¿Por qué CoAP puede usar UDP?** La fiabilidad la pone CoAP por mensaje: un CON exige ACK y se reintenta con el mismo Message ID.
+2. **¿ACK independiente o *piggyback*?** *Piggyback*: el ACK `2.05` trae el payload en el mismo datagrama.
+3. **¿Qué campo une la respuesta con la petición?** El Token; el Message ID empareja el CON con su ACK.
+4. **Bytes en la red:** `GET /sensor` ocupó 55 B (13 de CoAP) y la respuesta 64 B (12 de payload).
+5. **Bomba de riego con batería:** NON para la lectura periódica y CON para el comando de la bomba.
+6. **Riesgo sin DTLS:** cualquiera en la red puede leer los datos o enviar `POST /led`.
 
 ---
 
-## 7. Código explicado por secciones
+## 5. Práctica 2: API REST
 
-> Los fragmentos son del firmware real del equipo (capturas en `evidencias/`). Los sketches completos están en sus carpetas.
+La ESP32 funciona como **servidor HTTP** y responde JSON con ArduinoJson. El cliente interpreta el resultado por el código de estado: 200, 400, 401 o 404. Hay dos programas distintos:
 
-### 7.1 Fase 1 — Servidor CoAP
+| Programa | Carpeta | Contenido |
+| :--- | :--- | :--- |
+| `RETO3.ino` | `api_rest/` | API base y store-and-forward |
+| `Mesa3.ino` | `X-API-Key/` | Umbrales, eventos, token y tablero de 3 nodos |
 
-El programa tiene `setup()` (configura y arranca el servidor una vez) y `loop()` que **solo llama a `coap.loop()`**. Un `delay()` largo en `loop()` dejaría peticiones sin atender.
+Cada placa ejecuta **uno u otro**; sus endpoints no son los mismos.
 
-- **Librerías:** `WiFi.h` (conexión), `WiFiUdp.h` (datagramas) y `coap-simple.h` (interpreta CoAP y despacha a callbacks).
-- **`callback_sensor()`:** genera la temperatura simulada `25.4 + random(0, 50) / 10.0` (rango 25.4–30.3 °C) y la devuelve como texto plano con `coap.sendResponse()`.
-- **`setup()`:** conecta al Wi-Fi, registra recursos con `coap.server(callback, "ruta")` (la ruta **distingue mayúsculas**) y arranca con `coap.start()` en el puerto 5683.
-- **`callback_led()`:** el núcleo de la fase (Reto 1):
+### 5.1 API base (`RETO3.ino`)
 
-```cpp
-void callback_led(CoapPacket &packet, IPAddress ip, int port) {
-  Serial.println("Petición CoAP recibida en /led");
-
-  // Copiar el payload (bytes sin '\0') a un texto
-  char p[packet.payloadlen + 1];
-  memcpy(p, packet.payload, packet.payloadlen);
-  p[packet.payloadlen] = '\0';
-
-  String payloadStr(p);
-  Serial.print("Payload recibido: ");
-  Serial.println(payloadStr);
-
-  if (payloadStr == "ON")  digitalWrite(PIN_LED, HIGH);
-  if (payloadStr == "OFF") digitalWrite(PIN_LED, LOW);
-
-  // Se reenvían Message ID Y Token de la petición
-  const char* resp = "Estado: OK desde ESP32 CoAP Server";
-  coap.sendResponse(ip, port, packet.messageid,
-                    resp, strlen(resp),
-                    COAP_CONTENT, COAP_TEXT_PLAIN,
-                    packet.token, packet.tokenlen);
-}
 ```
-
-**Por qué así:** `packet.payload` es un arreglo de bytes **sin terminador**, por eso se copian `payloadlen` bytes y se agrega `'\0'`. La respuesta reutiliza `messageid` **y** `token`: el cliente empareja petición y respuesta con el Token (lo comprobamos con el caso 4.04, sección 8.1).
-
-![Fig. 3 — callback_led()](evidencias/fig03_callback_led.png)
-
-> **Nota de pines:** en el sketch CoAP el LED está en el **GPIO 18** (`PIN_LED`); en las fases 2 y 3 se usa el **GPIO 2**.
-
-### 7.2 Fase 2 — API REST
-
-Un manejador por ruta y **una sola función de respuesta** (`enviarJSON(código, doc)`, que fija el código de estado y `application/json`). Ese patrón permite agregar endpoints sin repetir la lógica del protocolo.
-
-```cpp
-void handleGetLecturas() {
-  JsonDocument doc;
-  doc["nodo"] = NODO_NOMBRE;
-  doc["temperatura"] = lastTemp;
-  doc["humedad"] = lastHum;
-  doc["luz"] = lastLuz;
-  doc["alarma"] = (alarmaTemp || alarmaHum || alarmaLuz);
-  doc["uptime_s"] = millis() / 1000;
-  enviarJSON(200, doc);
-}
-
-void handleGetUmbrales() {
-  JsonDocument doc;
-  doc["temp_max"]    = umbrales.temp_max;
-  doc["humedad_min"] = umbrales.humedad_min;
-  doc["luz_min"]     = umbrales.luz_min;
-  enviarJSON(200, doc);
-}
+ESP32 (datos simulados) ──HTTP/JSON, puerto 80──► Navegador | curl
 ```
-
-![Fig. 7 — Manejadores de endpoint](evidencias/fig07_handlers_api.png)
-
-**Endpoints:**
 
 | Método | Ruta | Respuesta |
 | :--- | :--- | :--- |
-| GET | `/api` | Índice con la lista de endpoints |
-| GET | `/api/estado` | IP, RSSI, memoria libre, uptime |
+| GET | `/api` | Índice de endpoints |
+| GET | `/api/estado` | IP, RSSI, memoria y uptime |
 | GET | `/api/sensores` | Temperatura, humedad, luz, LED y uptime |
-| GET | `/api/sensores/temperatura` | Solo temperatura (°C) |
-| GET | `/api/historial` | Últimas 10 lecturas (una cada 10 s) |
-| POST | `/api/led` | `{"led": true}` enciende/apaga el LED |
-
-Ejemplo de respuesta de la práctica base (111 bytes en JSON compacto):
-
-```json
-{"dispositivo":"esp32-mesa-03","temperatura_c":26.4,"humedad_pct":58.0,"luz_pct":72,"led":false,"uptime_s":145}
-```
-
-**Consumo desde tres clientes, sin tocar la ESP32:**
+| GET | `/api/sensores/temperatura` | Solo temperatura |
+| GET | `/api/historial` | Hasta 10 lecturas, una cada 10 s |
+| POST | `/api/led` | Cambia el LED (GPIO 2) |
 
 ```bash
-# navegador
-http://<IP>/api/sensores
-# curl
 curl http://<IP>/api/sensores
-curl -X POST -H "Content-Type: application/json" -d '{"led": true}' http://<IP>/api/led
-# Python (cliente_api.py): requests.get(...).json() / requests.post(..., json={"led": True})
+curl -X POST -H "Content-Type: application/json" -d '{"led":true}' http://<IP>/api/led
 ```
 
-Una ruta inexistente devuelve **404** y un cuerpo no JSON en `/api/led` devuelve **400**: el cliente interpreta por el **código de estado**, no por el texto.
+Los sensores se simulan con una caminata aleatoria. Cada consulta a `/api/sensores` genera una lectura nueva.
 
-### 7.3 Fase 3 — AWS IoT Core (MQTT sobre mTLS)
+> **Limitación conocida:** mientras el historial tiene menos de 10 lecturas, `/api/historial` devuelve posiciones vacías (ceros), porque las lecturas se guardan al final del arreglo y se leen desde el inicio.
 
-- **`sincronizarHora()`:** NTP con desplazamiento **0 (UTC)** (la validación de certificados es contra hora universal), espera hasta que `time()` supere `1700000000` (nov-2023) y hasta **3 rondas** de 10 s.
+### 5.2 Reto 3: store-and-forward
 
-![Fig. 14 — sincronizarHora()](evidencias/fig14_sincronizar_hora.png)
-
-- **`conectarAWS()`:** carga CA, certificado y clave; fija el puerto 8883; **amplía el búfer MQTT a 512 B** (el handshake no cabe en los 256 por defecto); *keep-alive* de 60 s; y conecta con **el nombre del Thing como Client ID**, porque la política no admite otro.
-
-```cpp
-canalSeguro.setCACert(AWS_CA_RAIZ);                  // ¿En quién confío?
-canalSeguro.setCertificate(AWS_CERT_DISPOSITIVO);    // ¿Quién soy?
-canalSeguro.setPrivateKey(AWS_CLAVE_PRIVADA);        // Lo pruebo con mi clave
-
-clienteMQTT.setServer(AWS_ENDPOINT, PUERTO_MQTTS);
-clienteMQTT.setBufferSize(512);
-clienteMQTT.setKeepAlive(60);
-clienteMQTT.setCallback(alRecibirComando);
-
-if (clienteMQTT.connect(THING_NAME)) {               // Client ID = Thing
-  Serial.println("¡Conexión mTLS establecida!");
-  clienteMQTT.subscribe(topicComandos);
-}
+```
+ESP32-C6 ─► búfer en RAM (60) ─► MQTT/TLS 8883 ─► HiveMQ ─► suscriptor_mqtt.py ─► CSV y gráfica
 ```
 
-![Fig. 15 — conectarAWS()](evidencias/fig15_conectar_aws.png)
+**Configuración**
 
-- **`alRecibirComando()`:** callback de la suscripción. Copia el payload agregando `'\0'`, compara con `ON`/`OFF` y actúa sobre el GPIO 2; lo desconocido se ignora y se reporta.
-- **`publicarTelemetria()`:** arma el JSON con `snprintf` en un búfer fijo de 256 B: `dispositivo`, `temperatura_c` (sensor interno `temperatureRead()`, aproximado), `rssi_dbm`, `heap_libre`, `led` y `contador`.
-- **`loop()`:** reconexión **no bloqueante** con `millis()` (un intento cada 5 s, recupera primero el Wi-Fi si cayó la red) y publicación cada 10 s.
+1. Crea un usuario y contraseña en HiveMQ.
+2. En `RETO3.ino` rellena Wi-Fi, `MQTT_HOST`, `MQTT_USER`, `MQTT_PASS` y `MQTT_TOPIC`.
+3. En `suscriptor_mqtt.py` usa el **mismo** host, usuario, contraseña y topic.
+4. `pip install paho-mqtt matplotlib` y ejecuta `python suscriptor_mqtt.py`.
 
-**Política de mínimos privilegios** (`aws_iot_core/politica_aws_iot.json`):
+**Funcionamiento**
 
-| Acción | Recurso permitido | Efecto |
+- Cada 30 s guarda una lectura con `id` y `ts` (UTC, obtenido por NTP).
+- El búfer circular admite 60 lecturas (unos 30 min); lleno, reemplaza la más antigua.
+- Publica en orden, hasta 10 por vuelta, y conserva la lectura si `publish()` falla.
+- El suscriptor descarta duplicados por `(dispositivo, id, ts)`, guarda `lecturas.csv` y al presionar Ctrl+C genera `grafica_dia.png`.
+
+**Limitaciones:** el búfer se pierde al reiniciar; PubSubClient publica en QoS 0, sin confirmación del broker; y `setInsecure()` cifra el canal pero **no valida la identidad del servidor**.
+
+**Evidencias**
+
+El Monitor Serie muestra los `id` 8 a 13 guardados y publicados, con 0 pendientes.
+
+![Monitor Serie ESP32-C6](evidencias/fig08_serial_reto3.png)
+
+El receptor muestra las lecturas 8–11 y, tras reiniciarlo, la 13 y 14.
+
+![Receptor Python](evidencias/fig09_receptor_python.png)
+
+El `id` 12 aparece en la consola del broker, pero no en el receptor porque estaba detenido.
+
+![Broker MQTT](evidencias/fig10_broker_mqtt.png)
+
+![Gráfica del día](evidencias/fig11_grafica_dia.png)
+
+> **Alcance:** la evidencia no incluye el corte de Wi-Fi de 2 minutos, así que **no demuestra el llenado del hueco**.
+
+### 5.3 Retos 1 y 2: umbrales, token y tablero
+
+```
+Nodos Mesa 1, 2 y 3 ──HTTP + X-API-Key──► Tablero.py ──► consola y lecturas.csv
+```
+
+| Método | Ruta | Función |
 | :--- | :--- | :--- |
-| `iot:Connect` | Client ID = nombre del Thing | Un Client ID ajeno es rechazado |
-| `iot:Publish` | `esp32/<Thing>/telemetria` | Solo publica en su topic |
-| `iot:Subscribe`, `iot:Receive` | `esp32/<Thing>/comandos` | Solo recibe comandos propios |
+| GET | `/api/lecturas` | Lecturas y estado de alarma |
+| GET | `/api/umbrales` | Umbrales actuales |
+| POST | `/api/umbrales` | Cambia `temp_max`, `humedad_min` o `luz_min` |
+| GET | `/api/eventos` | Hasta 20 eventos de alarma |
 
-### 7.4 Reto 3 de API REST — Store-and-forward
+Todas las rutas registradas exigen el encabezado `X-API-Key`; sin él responden **401**.
 
-Cada 30 s se reenvía una lectura a un broker MQTT gratuito. Cada lectura lleva un **`id`** único y un **`ts`** (marca de tiempo). El firmware **guarda primero en un búfer local y después intenta publicar**; mientras haya pendientes, los reenvía en orden. El receptor en Python (suscrito al broker) imprime cada lectura y al terminar con Ctrl+C genera `grafica_dia.png` con temperatura y humedad.
+```bash
+curl -H "X-API-Key: <CLAVE>" http://<IP>/api/lecturas
+curl -X POST -H "X-API-Key: <CLAVE>" -H "Content-Type: application/json" \
+     -d '{"temp_max":30}' http://<IP>/api/umbrales
+```
+
+**Configuración**
+
+1. Carga `Mesa3.ino` en cada placa cambiando `NODO_ID` y `NODO_NOMBRE`.
+2. Usa la misma `API_KEY` en el firmware y en `cliente.py`.
+3. Escribe las tres IP en `NODOS` (`cliente.py`).
+4. `pip install requests` y ejecuta `python Tablero.py` desde `X-API-Key/`.
+
+`python cliente.py` prueba el primer nodo y **modifica sus umbrales** (30, 40 y 20).
+
+**Funcionamiento**
+
+- Los umbrales se guardan en memoria no volátil (`Preferences`).
+- Las alarmas usan histéresis y encienden el LED (GPIO 18).
+- El tablero consulta los 3 nodos en paralelo, marca los caídos y conserva su última lectura.
+
+![Manejadores de endpoint](evidencias/fig07_handlers_api.png)
+
+> La clave viaja por HTTP sin cifrar: controla el acceso, pero puede capturarse en la red.
+
+### 5.4 Estado de los retos
+
+| Reto | Estado | Detalle |
+| :--- | :--- | :--- |
+| 1. Alarma con umbrales persistentes | Implementado; sin evidencia de prueba | `Mesa3.ino` |
+| 2. Tres nodos con tablero | Implementado; sin evidencia con 3 placas | `Mesa3.ino`, `cliente.py`, `Tablero.py` |
+| 3. Store-and-forward | Parcial en pruebas | Falta demostrar el corte de Wi-Fi |
+
+**Pendiente de evidencia:** capturas de los 6 endpoints base, respuesta 401, persistencia tras reiniciar y tablero con un nodo desconectado.
+
+### 5.5 Preguntas de análisis
+
+1. **¿Qué cambia frente a CoAP?** El JSON se describe solo y lo consume cualquier cliente, pero pesa más y requiere TCP.
+2. **¿Por qué usar códigos de estado?** Son el contrato: se interpretan igual aunque cambie el texto.
+3. **¿Qué riesgo tiene HTTP?** Los datos, comandos y la clave pueden leerse en la LAN.
+4. **¿Cómo se detecta un hueco?** Por el `id` consecutivo y el `ts`.
 
 ---
 
-## 8. Procedimiento de pruebas con evidencias
+## 6. Práctica 3: AWS IoT Core
 
-### 8.1 Fase 1 — CoAP
+### 6.1 Fundamento
 
-**Puesta en marcha:** cargar, abrir el Monitor Serie (115200), RST y anotar la IP (`10.6.0.24`).
+MQTT publica y suscribe mediante un broker. Con **mTLS**, el dispositivo valida a AWS y AWS valida al dispositivo.
 
-![Fig. 2 — Monitor Serie CoAP](evidencias/fig02_monitor_serie_coap.png)
+| Pieza | Función |
+| :--- | :--- |
+| `AmazonRootCA1.pem` | Validar al servidor |
+| `*-certificate.pem.crt` | Identificar al dispositivo |
+| `*-private.pem.key` | Demostrar esa identidad (**secreta**) |
 
-| # | Petición | Resultado observado | Evidencia |
+El reloj debe sincronizarse por NTP: los certificados tienen un periodo de validez.
+
+### 6.2 Esquema
+
+```
+ESP32 ◄══ mTLS 8883 ══► AWS IoT Core ◄──► MQTT test client / cliente_aws.py
+  publica  esp32/<Thing>/telemetria  (cada 10 s)
+  escucha  esp32/<Thing>/comandos    (ON / OFF)
+```
+
+### 6.3 Configuración
+
+1. Crea un presupuesto *Zero spend* y usa una sola región (**us-east-2**).
+2. Crea el Thing `ESP32_Mesa_01` sin shadow y genera su certificado.
+3. Crea `Politica_ESP32_Lab` y adjúntala al certificado; el certificado debe quedar adjunto al Thing y **Active**.
+4. Descarga certificado, clave privada y Amazon Root CA 1.
+5. Copia el *Device data endpoint* de **Settings**.
+6. Rellena `credenciales.h` (`WIFI_SSID`, `WIFI_PASSWORD`, `AWS_ENDPOINT`, `THING_NAME`).
+7. Rellena `certificados.h` (`AWS_CA_RAIZ`, `AWS_CERT_DISPOSITIVO`, `AWS_CLAVE_PRIVADA`).
+8. LED en el **GPIO 5** (`PIN_LED`).
+9. En `cliente_aws.py` ajusta endpoint, Thing y rutas de los tres archivos.
+
+| Acción de la política | Recurso permitido |
+| :--- | :--- |
+| `iot:Connect` | Client ID = nombre del Thing |
+| `iot:Publish` | `esp32/<Thing>/telemetria` |
+| `iot:Subscribe`, `iot:Receive` | `esp32/<Thing>/comandos` |
+
+![Certificado activo](evidencias/fig12_aws_certificado.png)
+
+![Política en us-east-2](evidencias/fig13_aws_politicas.png)
+
+### 6.4 Código
+
+- `sincronizarHora()`: NTP en UTC, hasta 3 rondas de 10 s.
+- `conectarAWS()`: carga CA, certificado y clave; usa el Thing como Client ID; búfer MQTT de 512 B y *keep-alive* de 60 s.
+- `alRecibirComando()`: copia el payload y actúa con `ON`/`OFF`.
+- `publicarTelemetria()`: temperatura **simulada** (22 a 28 °C); RSSI, memoria libre, LED y contador reales.
+- `loop()`: reintenta MQTT cada 5 s y publica cada 10 s con `millis()`.
+
+![sincronizarHora()](evidencias/fig14_sincronizar_hora.png)
+
+![conectarAWS()](evidencias/fig15_conectar_aws.png)
+
+### 6.5 Pruebas y evidencias
+
+| # | Prueba | Resultado | Evidencia |
 | :--- | :--- | :--- | :--- |
-| **P1** | `GET coap://10.6.0.24/sensor` | `2.05 Content` con `Temp: 27.7 C`; el Monitor Serie registra la petición | Fig. 4, Fig. 2 |
-| **P2** | `POST coap://10.6.0.24/led`, payload `ON` | `2.05` con `Estado: OK desde ESP32 CoAP Server`; el Monitor imprime `Payload recibido: ON` | Fig. 4, Fig. 2 |
-| **P3** | `GET coap://10.6.0.24/temperatura` (ruta no registrada, a propósito) | El servidor responde `4.04 Not Found` (ACK de 60 bytes); el script **no** lo muestra | Fig. 5, Fig. 17 |
-| **P4** | Cinco `GET /sensor` seguidos | 27.6, 28.4, 28.9, 26.6 y 29.9 °C: cinco valores distintos dentro de 25.4–30.3 °C | Fig. 4 |
+| P1 | Arranque | Conexión mTLS establecida | Indirecta (Fig. 16) |
+| P2 | Suscripción en MQTT test client | Un JSON cada 10 s | Fig. 16 y 18 |
+| P3 | `ON` / `OFF` | El LED responde | Observado, sin captura |
+| P4 | Dos sesiones con el mismo Client ID | AWS desconecta la anterior | Observado, sin captura |
+| P5 | Client ID y topic ajenos | Rechazados | Observado, sin captura |
 
-![Fig. 4 — Cliente CoAP](evidencias/fig04_cliente_coap.png)
+![Test Client de AWS](evidencias/fig16_test_client_aws.png)
 
-**Análisis de P3 (hallazgo del equipo).** El script imprimió *«Sin respuesta en 10 s»* en lugar de `4.04`. En Wireshark el ACK 4.04 **sí llegó** (MID 26739, 60 bytes), pero a diferencia de las respuestas 2.05 su línea **no incluye `TKN`**: la respuesta de error de la librería no copia el Token de la petición. **Nuestra interpretación** (conjetura, no verificada en el código de aiocoap) es que aiocoap descarta esa respuesta porque no puede emparejarla con su petición. Si es cierto, confirma que **el Token, y no el Message ID, es lo que une petición y respuesta**. Por eso P3 se validó en la captura de red y no en la consola.
+En la Fig. 18: `rssi_dbm` = −61, `heap_libre` = 271 128 B y `led` = false.
 
-**Análisis con Wireshark** (filtro `coap`): petición *Confirmable, GET, MID 21779* al puerto UDP 5683; bytes `42 01 55 13 25 fb b6 …` = versión 1, tipo CON, token de 2 bytes, código 0.01 GET, Message ID `0x5513` = 21779. La respuesta es un ACK `2.05 Content` con el mismo Message ID, viajando *piggyback*.
+![JSON en AWS](evidencias/fig18_json_aws.png)
 
-![Fig. 5 — Wireshark CoAP](evidencias/fig05_wireshark_coap.png)
+> **Nota sobre P4:** la versión actual de `cliente_aws.py` usa el Client ID `<Thing>_PC`. Con la política de la tabla, esa conexión debería ser rechazada y no expulsaría a la ESP32. Para reproducir P4 se debe usar `client_id=THING_NAME`.
 
-![Fig. 17 — Tiempos CON/ACK](evidencias/fig17_wireshark_tiempos.png)
-
-**Retos de la fase**
-
-| Reto | Estado | Evidencia o justificación |
-| :--- | :--- | :--- |
-| 1. LED real desde `/led` | Realizado | Fig. 6; código en Fig. 3 |
-| 2. Sensor real |  No realizado | Datos simulados con autorización del docente. Solo cambiaría `callback_sensor()` (`dht.readTemperature()` en lugar de `25.4 + random(0,50)/10.0`) |
-
-![Fig. 6 — Montaje del LED](evidencias/fig06_montaje_led.png)
-
-### 8.2 Fase 2 — API REST
-
-| # | Prueba | Resultado esperado |
-| :--- | :--- | :--- |
-| 1 | `GET /api` y `GET /api/estado` | Índice y estado del nodo en JSON, **200** |
-| 2 | `GET /api/sensores` (navegador, curl y Python) | Mismo JSON en los tres clientes |
-| 3 | `GET /api/sensores/temperatura` | Solo la temperatura |
-| 4 | `GET /api/historial` | Últimas 10 lecturas, una cada 10 s |
-| 5 | `POST /api/led` con `{"led": true}` | El LED responde; JSON inválido → **400** |
-| 6 | Ruta inexistente | **404** |
-
-> **Honestidad:** en esta fase la evidencia directa de nuestro reporte es la del firmware (Fig. 7) y la del Reto 3. **No tomamos mediciones de tiempo ni de frame** de la API (solo se conoce el tamaño del JSON: 111 bytes). Si replicas esta práctica, agrega aquí tus capturas de las 6 pruebas.
-
-**Retos de la fase**
-
-| Reto | Estado | Evidencia o justificación |
-| :--- | :--- | :--- |
-| 1. Alarma con umbrales persistentes | Parcial | El firmware incluye `handleGetUmbrales()` y el campo `alarma` (Fig. 7). **No** se hizo la prueba física (buzzer, calentar, reiniciar) por usar datos simulados |
-| 2. Red de 3 nodos con tablero |  No realizado | Requiere tres placas y desconectar un nodo en vivo |
-| 3. Store-and-forward |  Realizado (con alcance limitado) | Fig. 8 a Fig. 11 |
-
-**Evidencia del Reto 3**
-
-![Fig. 8 — Monitor Serie ESP32-C6](evidencias/fig08_serial_reto3.png)
-
-El Monitor Serie (ESP32-C6) muestra el ciclo para los `id` 8 a 13: `guardada id=… | en bufer: 1` seguido de `publicada id=… | pendientes: 0`. Con conexión estable el búfer nunca acumula más de una lectura, que es lo esperado antes de una caída.
-
-![Fig. 9 — Receptor Python](evidencias/fig09_receptor_python.png)
-
-El receptor imprime las lecturas 8–11 cada 30 s, guarda `grafica_dia.png` al terminar con Ctrl+C y, tras reiniciarlo, recibe la 13 y la 14. **El `id` 12 no aparece en el receptor porque estaba detenido**, pero sí en la consola del broker:
-
-![Fig. 10 — Broker MQTT](evidencias/fig10_broker_mqtt.png)
-
-Es consistente con **QoS 0 y sesión no persistente**: el broker no retiene mensajes para un suscriptor desconectado; por eso `id` y `ts` permiten detectar el hueco (los `ts` consecutivos difieren exactamente 30 s).
-
-![Fig. 11 — Gráfica del día](evidencias/fig11_grafica_dia.png)
-
-> **Alcance real de esta evidencia:** demuestra identificación única de cada lectura, el ciclo guardar-publicar con pendientes en 0 y la gráfica. **No** incluye el apagado del Wi-Fi durante 2 minutos que pide el reto, así que **no demuestra el llenado del hueco** con el búfer. Está listado como mejora (sección 13).
-
-### 8.3 Fase 3 — AWS IoT Core
-
-**Puesta en marcha:** cargar, abrir el Monitor Serie (115200), RST y **no avanzar** hasta leer `¡Conexión mTLS establecida!`.
-
-**Infraestructura creada** (us-east-2, certificado creado el 25-nov-2026, *Active*, vigente hasta el 31-dic-2049):
-
-![Fig. 12 — Certificado activo con política adjunta](evidencias/fig12_aws_certificado.png)
-
-![Fig. 13 — Política en us-east-2](evidencias/fig13_aws_politicas.png)
-
-| # | Acción | Resultado | Evidencia |
-| :--- | :--- | :--- | :--- |
-| **P1** | Arranque y Monitor Serie | Wi-Fi, hora sincronizada y `¡Conexión mTLS establecida!` | Fig. 16 (**indirecta**: si el JSON llega, todo lo anterior funcionó) |
-| **P2** | Test Client suscrito a `esp32/ESP32_Mesa_01/telemetria` | Un JSON cada 10 s con `dispositivo`, `temperatura_c`, `rssi_dbm`, `heap_libre`, `led` y `contador` creciente | Fig. 16, Fig. 18 |
-| **P3** | Publicar `ON`/`OFF` en `esp32/ESP32_Mesa_01/comandos` | El LED enciende y apaga; la telemetría siguiente refleja `led` | Observado en laboratorio; **sin captura** |
-| **P4** | `cliente_aws.py` con el mismo certificado | Recibe telemetría y envía comandos; **la ESP32 se desconecta mientras el script vive** y se reconecta al cerrarlo | Observado en laboratorio; **sin captura** |
-| **P5** | Prueba negativa: Client ID ajeno y topic ajeno | Ambos intentos rechazados | Observado en laboratorio; **sin captura** |
-
-![Fig. 16 — Test Client de AWS](evidencias/fig16_test_client_aws.png)
-
-En la Fig. 16 el mensaje del 25-nov-2026 trae `contador` 61 (61 publicaciones desde el arranque, una cada 10 s). En la Fig. 18: `rssi_dbm` = −61 (señal aceptable), `heap_libre` = 271 128 B (el TLS deja margen) y `led` = false.
-
-![Fig. 18 — JSON en AWS](evidencias/fig18_json_aws.png)
-
-**P4:** AWS IoT Core admite **una sola sesión por Client ID**; el script usa el mismo Client ID que la placa, así que la sesión nueva expulsa a la anterior. No es falla del código, es una regla del broker.
-**P5:** el Client ID ajeno lo bloquea `iot:Connect` (solo admite el nombre del Thing) y el publish a un topic ajeno lo bloquea `iot:Publish` (solo cubre `esp32/<Thing>/telemetria`).
-
-> P3, P4 y P5 se observaron en laboratorio pero **no tienen captura en nuestro reporte**. Si replicas la práctica, captúralas (sin mostrar la clave privada ni tu contraseña Wi-Fi).
-
-**Retos de la fase**
+### 6.6 Retos
 
 | Reto | Estado | Cambio previsto |
 | :--- | :--- | :--- |
-| 1. Telemetría real con DHT22 | No realizado | Solo `publicarTelemetria()`: `temperatureRead()` → `dht.readTemperature()` y agregar `dht.readHumidity()` |
-| 2. Alerta con IoT Rule | No realizado | `SELECT * FROM 'esp32/ESP32_Mesa_01/telemetria' WHERE temperatura_c > 30` → republicar en `…/alertas` o SNS |
-| 3. Device Shadow | No realizado | Thing **con** shadow; reportar `led` en `reported` y aplicar `desired` al reconectar |
+| 1. DHT22 real | No realizado | Sustituir la temperatura simulada |
+| 2. Alerta con IoT Rule | No realizado | Regla para temperatura > 30 °C |
+| 3. Device Shadow | No realizado | Estado `reported` y `desired` del LED |
+
+### 6.7 Preguntas de análisis
+
+1. **TLS frente a mTLS:** en TLS habitual se valida al servidor; en mTLS también al dispositivo, lo que dificulta suplantarlo.
+2. **¿Por qué NTP?** Con el reloj en 1970 el certificado parece aún no válido y la conexión falla (`rc=-2`).
+3. **¿Y si se publica la clave?** Borrar el archivo no basta, queda en el historial. Hay que desactivar el certificado y generar otro.
+4. **¿Una política para todos?** `${iot:Connection.Thing.ThingName}` limita a cada equipo a su Thing.
+5. **¿Por qué se desconecta con dos clientes?** AWS admite una sesión por Client ID. Conviene dar a la PC su propia identidad y permisos.
+6. **¿Qué QoS usar?** QoS 0 para telemetría; QoS 1 para comandos como `OFF`.
 
 ---
 
-## 9. Solución de problemas frecuentes
-
-| Síntoma | Causa más probable | Qué hacer |
-| :--- | :--- | :--- |
-| La ESP32 no aparece en el puerto | Cable solo de carga o falta driver | Cable de datos; otro puerto USB |
-| Puntos infinitos al conectar al Wi-Fi | SSID/contraseña mal o red de 5 GHz | Revisar mayúsculas; usar 2.4 GHz |
-| Caracteres ilegibles en el Monitor | Velocidad distinta | Ajustar a 115200 |
-| Error de compilación en `coap-simple.h` | Librería homónima incorrecta | Instalar CoAPSimple de hirotakaster |
-| CoAP: *timeout* con IP válida | PC y placa en redes distintas o aislamiento entre clientes; firewall bloqueando UDP | Misma red; probar hotspot; permitir UDP |
-| CoAP: `4.04 Not Found` | Ruta distinta a la registrada (`/Sensor`, `/sensor/`) | Coincidir exactamente con `coap.server(...)` |
-| CoAP: el cliente dice "sin respuesta" pero la captura muestra un ACK | La respuesta de error no lleva Token (ver 8.1) | Validar en Wireshark |
-| CoAP: el servidor deja de responder | `loop()` bloqueado | Quitar retardos de `loop()` |
-| API: JSON vacío o error de compilación | ArduinoJson 6.x en lugar de 7.x | Instalar ArduinoJson 7.x |
-| API: `400` en `/api/led` | JSON inválido o falta el campo `led` | Enviar `Content-Type: application/json` y `{"led": true}` |
-| API: `503` | Falla el sensor | Revisar cableado del DHT22 / tipo DHT11 vs DHT22 |
-| AWS: "No se pudo sincronizar el reloj" | Red bloquea NTP (UDP 123) | Hotspot de un teléfono; sin hora no hay TLS |
-| AWS: `rc=-2` | Hora, endpoint o certificados mal pegados | Leer `Error TLS:`; revisar en orden hora → endpoint → certificados |
-| AWS: `rc=5` | Certificado **inactivo**, política o Thing sin adjuntar | Activar certificado y revisar *Attachments* |
-| AWS: `rc=2` | `THING_NAME` ≠ Thing dueño del certificado | Comparar letra por letra |
-| AWS: conecta pero se desconecta al publicar | Topic distinto al del Thing | Construir topics con **tu** `THING_NAME` (es la P5 actuando) |
-| AWS: la ESP32 cae al abrir el cliente Python | Mismo Client ID, una sesión por Client ID | Esperado (P4); cerrar el script |
-| AWS: el Test Client no muestra nada | Otro topic o región | Copiar el topic del Monitor; confirmar región |
-| AWS: `credenciales.h: No such file` | `.h` fuera de la carpeta del `.ino` | Dejar los tres archivos juntos |
-
----
-
-## 10. Preguntas de análisis
-
-### Fase 1 — CoAP
-
-**1. ¿Por qué CoAP puede usar UDP si no garantiza entrega?** Porque la fiabilidad la pone el protocolo, **por mensaje**: un CON exige ACK y el cliente reintenta con el mismo Message ID. En NON no hay garantía y se acepta perder una lectura cuando la siguiente llega en segundos.
-
-**2. En Wireshark, ¿la respuesta de `/sensor` fue ACK independiente o *piggyback*?** *Piggyback*: lo vimos porque el ACK `2.05 Content` trae el payload `Temp: 27.7 C` en el mismo datagrama, con el mismo Message ID de la petición.
-
-**3. ¿Qué campo permitió saber que la respuesta era para mi petición?** El **Token** (y el Message ID para el ACK). El caso del 4.04 sin Token, que aiocoap no mostró, es nuestra evidencia de que el Token es el que empareja.
-
-**4. Bytes de CoAP frente a HTTP.** La petición `GET /sensor` ocupó 55 B en la red (42 de Ethernet/IP/UDP y 13 de CoAP) y la respuesta 64 B (12 de payload). Una petición HTTP/1.1 mínima ocupa varios cientos de bytes solo con cabeceras (dato de la práctica, no medido por nosotros).
-
-**5. Bomba de riego con batería: ¿CON o NON para reportar humedad cada minuto?** NON para la lectura periódica: perder una no es grave porque llega otra en un minuto, y se ahorra el ACK y la espera con la radio activa. Pero el **comando** que abre/cierra la bomba sí debería ser CON, porque no puede perderse.
-
-**6. Riesgo de un servidor CoAP sin DTLS en red compartida.** Cualquiera en la red puede leer los datagramas (en la Fig. 5 el payload es legible) y enviar un `POST /led` sin autenticarse. En el laboratorio, cualquier compañero con la IP.
-
-### Fase 2 — API REST (preguntas propuestas por el equipo)
-
-**1. ¿Qué ganamos y qué perdimos frente a CoAP?** Ganamos autodescripción (el JSON dice qué es cada campo) y cualquier cliente lo consume; perdimos tamaño: 111 B de JSON frente a 12 B del texto de CoAP (≈ 9.3 veces), sin contar cabeceras HTTP ni el handshake TCP.
-
-**2. ¿Por qué el cliente usa el código de estado y no el texto?** Porque el código es el contrato: `400` y `404` se interpretan igual aunque cambie el mensaje.
-
-**3. ¿Qué riesgo tiene exponer `POST /api/led` en HTTP?** Cualquier equipo de la LAN puede accionar el LED (o un actuador real) y leer los datos; es la carencia que motiva la Fase 3.
-
-**4. En el Reto 3, ¿qué permite detectar un hueco?** El `id` consecutivo y el `ts` (30 s exactos). El `id` 12 ausente en el receptor se identifica de inmediato.
-
-### Fase 3 — AWS IoT Core
-
-**1. TLS frente a mTLS.** En HTTPS solo el servidor presenta certificado y el cliente lo valida. Con mTLS el dispositivo también presenta el suyo y prueba poseer la clave privada, lo que bloquea la **suplantación de un nodo**: sin su clave, nadie puede hacerse pasar por él.
-
-**2. Cadena del NTP.** La ESP32 valida la ventana de validez del certificado del servidor contra su reloj; un certificado típico de AWS dice "válido desde 2026 hasta 2049", y con el reloj en 1970 resulta "aún no válido". El error `rc=-2` solo dice que no se abrió el canal seguro, por eso no menciona la hora.
-
-**3. Subir `certificados.h` a un repo público "un ratito".** Borrarlo no sirve: el historial de git y cualquier clon o *fork* ya lo conservan. Con la clave privada, un atacante puede **suplantar al nodo** dentro de lo que su política permita. Remediación: **desactivar y borrar el certificado en AWS** y generar uno nuevo.
-
-**4. Una sola política para todos.** `${iot:Connection.Thing.ThingName}` se resuelve al conectar con el Thing dueño del certificado, así cada equipo solo puede conectar, publicar y recibir en su propio espacio. Deben existir dos adjuntos: **certificado→Thing** y **política→certificado**.
-
-**5. La ESP32 se desconectó al abrir el cliente Python.** Regla del broker: una sola sesión por Client ID. Dos soluciones en producción: (a) **un Client ID distinto por conexión**, ampliando la política (p. ej. permitir `client/${iot:Connection.Thing.ThingName}*`), y (b) que la PC no se conecte como el dispositivo, sino con su **propia identidad** (otro certificado/Thing) o a través de una API/regla de la nube.
-
-**6. QoS.** Si se pierde una telemetría, se pierde un punto, que se compensa con la siguiente (y el `contador` revela el hueco): **QoS 0** es razonable. Si se pierde el `OFF`, el actuador **queda encendido**: para comandos, **QoS 1** (al menos una vez; el comando es idempotente, así que un duplicado no daña).
-
----
-
-## 11. Resultados y comparación de los tres mecanismos
+## 7. Comparación de resultados
 
 | Criterio | CoAP | API REST | MQTT con mTLS |
 | :--- | :--- | :--- | :--- |
-| Protocolo | CoAP (RFC 7252), cliente-servidor | HTTP/1.1, cliente-servidor | MQTT 3.1.1, publicar/suscribir con broker |
-| Transporte / puerto | UDP / 5683 | TCP / 80 | TCP con TLS / 8883 |
-| Formato | Texto plano | JSON | JSON |
-| Seguridad | Ninguna en la práctica (DTLS disponible) | Ninguna en la base; HTTPS posible | TLS + certificado por dispositivo + política por topic |
-| Consumo | Mínimo: cabecera de 4 B, sin conexión | Medio: TCP y cabeceras de texto | Alto al conectar; bajo después |
-| Escenario | Nodos con batería en LAN | Navegadores, scripts y apps en la LAN | Telemetría a la nube con identidad y control de acceso |
+| Modelo | Cliente-servidor | Cliente-servidor | Publicar/suscribir |
+| Transporte | UDP 5683 | TCP 80 | TCP/TLS 8883 |
+| Formato | Texto | JSON | JSON |
+| Seguridad usada | Ninguna | Ninguna o token | Certificados y política |
+| Escenario | Nodos con batería en LAN | Apps en LAN | Telemetría a la nube |
+| Tiempo de respuesta | Promedio 39.8 ms (11 muestras) | No medido | No medido |
+| Payload | 12 B | 111 B (ejemplo de la práctica base) | 113 B |
+| Frame en red | 55 B y 64 B | No capturado | No capturado |
 
-**Mediciones** (misma red Wi-Fi, segmento 10.6.0.0/24):
+En CoAP la mediana fue 23.2 ms (mínimo 9.6, máximo 174.6); sin el valor atípico el promedio baja a 26.4 ms. En el Reto 3 (MQTT con TLS, **sin mTLS**) el payload fue de 100 B.
 
-| Métrica | CoAP | API REST | MQTT con mTLS |
-| :--- | :--- | :--- | :--- |
-| Muestras | 11 `GET /sensor` | Sin medición | 1 mensaje en AWS y 7 lecturas (id 8–14) |
-| Tiempo de respuesta | Prom. **39.8 ms**; mediana 23.2; mín. 9.6; máx. 174.6 | No medido | No aplica (intervalo de 10 s en AWS y 30 s en Reto 3) |
-| Payload (bytes) | **12** | **111** | **113** (AWS) y 100 (Reto 3) |
-| Frame en red (bytes) | 55 (petición) y 64 (respuesta); POST /led: 55 y 86 | No capturado | No capturado (cifrado) |
-| Entrega | 11 de 11 con ACK 2.05 | Garantizada por TCP | Ids 8–14 consecutivos; el receptor no registró el 12 |
-
-**Lectura de los números.** El promedio de CoAP lo eleva un único valor atípico de 174.6 ms; sin él baja a **26.4 ms**. El `4.04` tarda 11.0 y 21.3 ms, sin diferencia con las respuestas exitosas (no hay trabajo extra). El JSON de la API es ≈ 9.3× el payload de CoAP; el de AWS es similar al de la API (ambos son JSON) pero viaja cifrado y con identidad.
-
-**Límites:** los valores provienen de **datos simulados y de una sola red**, y la API REST no tiene medición de tiempo. Sirven para **comparar mecanismos**, no como desempeño absoluto.
+Los valores vienen de datos simulados y una sola red: sirven para comparar, no como desempeño absoluto.
 
 ---
 
-## 12. Conclusiones
+## 8. Solución de problemas
 
-- **Las tres capas comparten la percepción y solo reemplazan el transporte.** Integrar un protocolo ligero, una API y telemetría segura en un nodo ESP32 es viable si cada capa queda separada del resto del firmware.
-- **CoAP** redujo el costo de un mensaje a unos pocos bytes (12 de payload, 64 en la red). **REST** facilitó el consumo con JSON y códigos de estado, a costa de tamaño. **MQTT con mTLS** fue el único de los tres con cifrado, autenticación de ambos extremos y permisos por topic.
-- **La seguridad se probó, no solo se afirmó:** la prueba negativa P5 demostró que los permisos existen cuando alguien intenta violarlos.
-- **El eslabón más frágil no fue el cifrado sino su prerrequisito:** sin hora por NTP el TLS falla, y la mitad del diagnóstico de "no conecta" es verificar región, nombres exactos y reloj antes de tocar el código.
-- **Un identificador y una marca de tiempo por lectura bastan para detectar huecos;** la telemetría confiable depende más del diseño del mensaje que de la velocidad del enlace.
-- **Límite reconocido:** las pruebas usaron datos simulados, por lo que no se validó el sensado físico ni los retos que lo exigen.
+| Síntoma | Qué revisar |
+| :--- | :--- |
+| La placa no aparece | Cable de datos, puerto y driver |
+| No conecta al Wi-Fi | SSID, contraseña y red de 2.4 GHz |
+| CoAP sin respuesta | Misma red, aislamiento de clientes y firewall |
+| CoAP `4.04` | Ruta exacta, con mayúsculas y minúsculas |
+| API `400` | JSON válido y campos correctos |
+| API `401` | Misma `API_KEY` en firmware y cliente |
+| HiveMQ no conecta | Host, usuario, contraseña y puerto 8883 |
+| El suscriptor no recibe | Mismo topic en ambos programas |
+| AWS sin hora | Salida a Internet por UDP 123 |
+| AWS `rc=-2` | Hora, endpoint y certificados |
+| AWS `rc=5` o `rc=2` | Certificado activo, adjuntos, política y `THING_NAME` |
+| `credenciales.h: No such file` | Los `.h` junto al `.ino` |
 
-### Reflexión de cada integrante
+---
+
+## 9. Conclusiones
+
+- CoAP redujo el costo de un mensaje a pocos bytes.
+- REST facilitó el consumo con JSON y códigos de estado.
+- MQTT con mTLS aportó cifrado, autenticación de ambos extremos y permisos por topic.
+- Un TLS correcto depende de la hora, los nombres y los certificados.
+- Un identificador y una marca de tiempo permiten detectar huecos.
+- Límite reconocido: no se validó el sensado físico.
+
+### Reflexiones
 
 - **Diego Antonio Badillo Morales.** El nodo no cambió entre fases: la lectura de datos se reutilizó y solo se reemplazó el transporte. Eso hace viable integrar los tres mecanismos en una placa, siempre que cada capa se pueda sustituir sin tocar la percepción.
 - **Daniel Aldana López.** En Wireshark vi que una petición CoAP ocupa 55 bytes y la respuesta 64, sin conexión previa; para un nodo con batería esa diferencia frente a HTTP es decisiva. El caso del 4.04 sin Token mostró que un protocolo ligero también deja detalles que hay que revisar en la red.
